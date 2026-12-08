@@ -1,5 +1,6 @@
 const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('watermark', {
-  choose: () => ipcRenderer.invoke('choose-image'),
+  choose: multiple => ipcRenderer.invoke('choose-image', multiple),
+  onProgress: callback => ipcRenderer.on('batch-progress', (_event, item) => callback(item)),
   process: job => ipcRenderer.invoke('process-image', job)
 });

@@ -8,7 +8,7 @@
 <main>
   <h1>盲水印工作台</h1>
   <form><fieldset id="controls">
-    <nav aria-label="操作模式"><button type="button" id="embed" aria-pressed="true">添加水印</button><button type="button" id="verify" aria-pressed="false">验证水印</button></nav>
+    <nav aria-label="操作模式"><button type="button" id="embed" aria-pressed="true">添加水印</button><button type="button" id="batch" aria-pressed="false">批量加水印</button><button type="button" id="verify" aria-pressed="false">验证水印</button></nav>
     <section>
       <h2 id="sourceLabel">原始图片</h2>
       <button type="button" id="choose">选择图片…</button>
@@ -24,6 +24,7 @@
     <button id="submit">添加并另存为 PNG</button>
   </fieldset></form>
   <output id="status" aria-live="polite"></output>
+  <ul id="results" aria-label="逐项处理结果"></ul>
 </main>
 <script src="renderer.js"></script>
 </html>

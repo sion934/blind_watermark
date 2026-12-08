@@ -2,6 +2,10 @@
 
 ## Electron 桌面客户端
 
+**批量加水印**：切换到“批量加水印”，一次选中多张图片，输入共用的水印文字和密钥，再选择输出目录。客户端逐张保存 PNG，遇到同名文件会自动追加编号。处理结果逐项显示，单张失败后会继续处理其余图片。
+
+**构建 Windows x64 便携包**：在安装了 x64 Python 和 Node.js（含 npm）的 Windows 构建机上，双击根目录的 `构建Windows-x64.bat`。首次构建需要联网下载依赖。成功后将 `dist/BlindWatermark-win-x64.zip` 完整解压，双击其中的 `BlindWatermark.exe`。便携包内含水印后端，使用者无需安装 Python 或 Node.js。
+
 在项目根目录执行以下命令（Windows PowerShell）：
 
 ```powershell
