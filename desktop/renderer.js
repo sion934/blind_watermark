@@ -15,8 +15,11 @@ function setMode(next) {
   showSelection();
   byId('results').replaceChildren();
   byId('sourceLabel').textContent = adding ? '原始图片' : '待验证图片';
-  byId('messageLabel').textContent = adding ? '水印文字' : '预期水印文字（需完全一致）';
-  byId('submit').textContent = adding ? '添加并另存为 PNG' : '验证水印';
+  byId('messageLabel').textContent = adding ? '水印文字' : '预期文字（可选，填写后同时比对）';
+  byId('message').required = adding;
+  byId('lengthField').hidden = adding;
+  byId('bits').disabled = adding;
+  byId('submit').textContent = adding ? '添加并另存为 PNG' : '提取水印';
   if (mode === 'batch') byId('submit').textContent = '选择输出目录并开始';
   byId('status').textContent = '';
 }
@@ -55,13 +58,19 @@ form.onsubmit = async event => {
   try {
     const result = await window.watermark.process({
       mode, text: byId('message').value, imageKey: byId('imageKey').valueAsNumber,
-      markKey: byId('markKey').valueAsNumber
+      markKey: byId('markKey').valueAsNumber, bits: byId('bits').valueAsNumber || null
     });
     if (result.error) status.textContent = result.error;
     else if (result.canceled) status.textContent = '已取消保存。';
     else if (mode === 'batch') status.textContent = '成功 ' + result.success + ' 张，失败 ' + result.failed + ' 张。输出目录：' + result.directory;
     else if (mode === 'embed') status.textContent = '已保存至 ' + result.path + '（水印长度 ' + result.bits + ' 位）';
-    else status.textContent = result.match ? '验证通过，提取的水印与预期文字一致。' : '验证未通过，提取的水印与预期文字不匹配。';
+    else {
+      const verdict = result.match === null ? '已读取水印位' : result.match ? '验证通过' : '验证未通过';
+      const value = result.text !== undefined
+        ? '提取的水印文字：' + result.text
+        : '提取值无法解码为 UTF-8，原始字节（十六进制）：' + result.hex;
+      status.textContent = verdict + '\n' + value;
+    }
   } catch (error) {
     status.textContent = error.message;
   } finally {

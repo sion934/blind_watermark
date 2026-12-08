@@ -2,9 +2,31 @@ import json
 import os
 from pathlib import Path
 import sys
+import struct
 import tempfile
+import zlib
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+# Private PNG ancillary chunk containing the bit count, never the watermark text.
+LENGTH_CHUNK = b"bwML"
+
+
+def stored_length(data):
+    if bytes(data[:8]) != b"\x89PNG\r\n\x1a\n":
+        return None
+    offset = 8
+    while offset + 12 <= len(data):
+        size, kind = struct.unpack_from(">I4s", data, offset)
+        end = offset + 12 + size
+        if end > len(data) or kind == b"IEND":
+            break
+        if kind == LENGTH_CHUNK and size == 4:
+            length, crc = struct.unpack_from(">II", data, offset + 8)
+            if crc == zlib.crc32(data[offset + 4:end - 4]):
+                return length
+        offset = end
+    return None
 
 
 def process(job):
@@ -14,20 +36,37 @@ def process(job):
 
     bw_notes.close()
     source = Path(job["source"])
-    image = cv2.imdecode(np.fromfile(source, dtype=np.uint8), cv2.IMREAD_UNCHANGED)
+    data = np.fromfile(source, dtype=np.uint8)
+    image = cv2.imdecode(data, cv2.IMREAD_UNCHANGED)
     if image is None or image.dtype != np.uint8:
         raise ValueError("请选择可读取的 8 位图片。")
     if image.ndim == 2:
         image = cv2.cvtColor(image, cv2.COLOR_GRAY2BGR)
     mark = WaterMark(password_img=job["imageKey"], password_wm=job["markKey"])
-    mark.read_wm(job["text"], mode="str")
+    if job["text"]:
+        mark.read_wm(job["text"], mode="str")
+    if job["mode"] == "verify":
+        length = stored_length(data)
+        if length is None:
+            length = job.get("bits") or mark.wm_size
+        if not isinstance(length, int) or length < 1:
+            raise ValueError("图片没有水印长度记录。请输入嵌入时的位数，或填写预期文字。")
+        mark.wm_size = length
     height, width = image.shape[:2]
     if mark.wm_size >= ((height + 1) // 8) * ((width + 1) // 8):
         raise ValueError("图片容量不足，请缩短水印文字或选择更大的图片。")
     if job["mode"] == "verify":
         # read_wm and extract both use the same shuffled bit order in the core.
         scores = mark.bwm_core.extract(image, mark.wm_size)
-        return {"match": bool(np.array_equal(scores >= 0.5, mark.wm_bit))}
+        shuffled = scores >= 0.5
+        match = bool(np.array_equal(shuffled, mark.wm_bit)) if job["text"] else None
+        bits = mark.extract_decrypt(shuffled)
+        # The string encoder drops leading zero bits. Restore byte alignment.
+        packed = np.packbits(np.pad(bits, ((-bits.size) % 8, 0))).tobytes()
+        try:
+            return {"match": match, "text": packed.decode("utf-8")}
+        except UnicodeDecodeError:
+            return {"match": match, "hex": packed.hex(" ")}
 
     target = Path(job["target"])
     if target.resolve() == source.resolve() or target.exists() and target.samefile(source):
@@ -40,7 +79,13 @@ def process(job):
     with tempfile.NamedTemporaryFile(dir=target.parent, delete=False) as tmp:
         temp_path = Path(tmp.name)
     try:
-        encoded.tofile(temp_path)
+        payload = LENGTH_CHUNK + struct.pack(">I", mark.wm_size)
+        chunk = struct.pack(">I", 4) + payload + struct.pack(">I", zlib.crc32(payload))
+        with temp_path.open("wb") as stream:
+            # Insert immediately after the PNG signature and fixed-size IHDR.
+            stream.write(encoded[:33])
+            stream.write(chunk)
+            stream.write(encoded[33:])
         os.replace(temp_path, target)
     finally:
         temp_path.unlink(missing_ok=True)

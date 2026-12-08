@@ -96,13 +96,13 @@ async function processBatch(event, files, settings) {
   return { success, failed: files.length - success, directory: filePaths[0] };
 }
 
-ipcMain.handle('process-image', async (event, { mode, text, imageKey, markKey }) => {
-  if (!(mode === 'batch' ? batchFiles.length : source) || !['batch', 'embed', 'verify'].includes(mode) || typeof text !== 'string' || !text.trim()
+ipcMain.handle('process-image', async (event, { mode, text, bits, imageKey, markKey }) => {
+  if (!(mode === 'batch' ? batchFiles.length : source) || !['batch', 'embed', 'verify'].includes(mode) || typeof text !== 'string' || (mode !== 'verify' && !text.trim())
       || ![imageKey, markKey].every(n => Number.isInteger(n) && n >= 0 && n <= 4294967295)) {
     return { error: '请选择图片，并输入水印文字和有效密钥。' };
   }
   if (mode === 'batch') return processBatch(event, batchFiles, { text, imageKey, markKey });
-  const job = { source, mode, text, imageKey, markKey };
+  const job = { source, mode, text, bits, imageKey, markKey };
   if (mode === 'embed') {
     const { dir, name } = path.parse(source);
     const { canceled, filePath } = await dialog.showSaveDialog(BrowserWindow.fromWebContents(event.sender), {

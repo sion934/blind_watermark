@@ -18,7 +18,7 @@ details { margin-top: 20px; border-top: 1px solid #dce5e1; padding-top: 15px; }
 .keys { display: flex; gap: 16px; }
 .keys label { flex: 1; min-width: 0; }
 #submit { margin-top: 18px; }
-output { display: block; margin-top: 14px; overflow-wrap: anywhere; }
+output { display: block; margin-top: 14px; overflow-wrap: anywhere; white-space: pre-wrap; }
 #results { overflow-wrap: anywhere; font-size: 14px; }
 nav { flex-wrap: wrap; }
 :focus-visible { outline: 3px solid #138678; outline-offset: 2px; }
