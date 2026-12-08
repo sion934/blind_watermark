@@ -1,5 +1,20 @@
 # blind-watermark
 
+## Electron 桌面客户端
+
+在项目根目录执行以下命令（Windows PowerShell）：
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python -m pip install -r requirements.txt
+npm.cmd --prefix desktop ci
+npm.cmd --prefix desktop start
+```
+
+在 macOS 或 Linux 上，用 `python3` 创建环境，通过 `.venv/bin/python` 安装依赖，并将 `npm.cmd` 换成 `npm`。也可设置 `BWM_PYTHON` 指向已安装项目依赖的 Python 解释器。
+
+选择“添加水印”，打开图片，输入文字并另存为 PNG。选择“验证水印”，打开生成的 PNG，输入完全相同的文字和密钥即可比对，无需原图或手填水印长度。两组密钥均默认为 1。客户端支持本项目的文字水印。
+
 基于频域的数字盲水印  
 
 

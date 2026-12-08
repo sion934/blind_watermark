@@ -1,0 +1,22 @@
+:root { font: 16px/1.6 system-ui, sans-serif; color: #1d3533; background: #f2f5f3; }
+* { box-sizing: border-box; }
+main { max-width: 710px; margin: auto; padding: 28px clamp(18px, 5vw, 42px); }
+h1 { font-size: 32px; letter-spacing: .04em; margin: 0 0 22px; }
+fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+nav { display: flex; gap: 6px; margin-bottom: 16px; }
+button, input, textarea { font: inherit; border-radius: 7px; }
+button { background: white; color: inherit; border: 1px solid #a5b9b4; padding: 8px 18px; cursor: pointer; }
+button[aria-pressed=true], #submit { background: #195d52; border-color: #195d52; color: white; }
+button:disabled { opacity: .6; cursor: wait; }
+section { background: white; border: 1px solid #cad6d1; padding: 22px; border-radius: 12px; }
+h2, label { display: block; font-size: 16px; font-weight: 650; margin: 0 0 8px; }
+#filename { display: block; color: #50645d; overflow-wrap: anywhere; margin: 8px 0 20px; font-size: 14px; }
+textarea, input { display: block; width: 100%; border: 1px solid #a5b9b4; padding: 8px; }
+textarea { resize: vertical; }
+summary { cursor: pointer; }
+details { margin-top: 20px; border-top: 1px solid #dce5e1; padding-top: 15px; }
+.keys { display: flex; gap: 16px; }
+.keys label { flex: 1; min-width: 0; }
+#submit { margin-top: 18px; }
+output { display: block; margin-top: 14px; overflow-wrap: anywhere; }
+:focus-visible { outline: 3px solid #138678; outline-offset: 2px; }

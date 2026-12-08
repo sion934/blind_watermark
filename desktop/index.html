@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; object-src 'none'; base-uri 'none'">
+<title>盲水印工作台</title>
+<link rel="stylesheet" href="style.css">
+<main>
+  <h1>盲水印工作台</h1>
+  <form><fieldset id="controls">
+    <nav aria-label="操作模式"><button type="button" id="embed" aria-pressed="true">添加水印</button><button type="button" id="verify" aria-pressed="false">验证水印</button></nav>
+    <section>
+      <h2 id="sourceLabel">原始图片</h2>
+      <button type="button" id="choose">选择图片…</button>
+      <span id="filename">尚未选择文件</span>
+      <label for="message" id="messageLabel">水印文字</label>
+      <textarea id="message" required rows="3"></textarea>
+      <details><summary>密钥设置</summary>
+        <p>验证时需使用添加水印时的两组密钥。</p>
+        <div class="keys"><label>图片密钥<input id="imageKey" type="number" min="0" max="4294967295" value="1" required></label>
+        <label>水印密钥<input id="markKey" type="number" min="0" max="4294967295" value="1" required></label></div>
+      </details>
+    </section>
+    <button id="submit">添加并另存为 PNG</button>
+  </fieldset></form>
+  <output id="status" aria-live="polite"></output>
+</main>
+<script src="renderer.js"></script>
+</html>
