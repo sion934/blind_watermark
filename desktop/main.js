@@ -1,4 +1,4 @@
-const { app, BrowserWindow, dialog, ipcMain } = require('electron');
+const { app, BrowserWindow, dialog, ipcMain, screen } = require('electron');
 const { spawn } = require('node:child_process');
 const { existsSync } = require('node:fs');
 const fs = require('node:fs/promises');
@@ -30,13 +30,18 @@ function runWorker(job) {
         reject(error);
       }
     });
-    child.stdin.end(JSON.stringify(job));
+    // ASCII-only JSON also works with older Windows workers using the local code page.
+    const request = JSON.stringify(job).replace(/[^\x00-\x7f]/g, char =>
+      '\\u' + char.charCodeAt(0).toString(16).padStart(4, '0'));
+    child.stdin.end(request, 'utf8');
   });
 }
 
 function openWindow() {
+  const { width, height } = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workAreaSize;
   const win = new BrowserWindow({
-    width: 760, height: 760, minWidth: 460, minHeight: 520, autoHideMenuBar: true,
+    width: Math.min(1000, width), height: Math.min(900, height),
+    minWidth: Math.min(460, width), minHeight: Math.min(520, height), autoHideMenuBar: true,
     webPreferences: { preload: path.join(__dirname, 'preload.js'), sandbox: true, contextIsolation: true }
   });
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
@@ -45,6 +50,37 @@ function openWindow() {
 }
 
 let source;
+ipcMain.handle('export-diagnostics', async (event, records) => {
+  const sender = event.sender;
+  let fonts = null;
+  if (!sender.debugger.isAttached()) {
+    let attached = false;
+    try {
+      sender.debugger.attach();
+      attached = true;
+      const send = (method, params) => sender.debugger.sendCommand(method, params);
+      await send('DOM.enable');
+      await send('CSS.enable');
+      const { root } = await send('DOM.getDocument');
+      const { nodeId } = await send('DOM.querySelector', { nodeId: root.nodeId, selector: '#status' });
+      fonts = (await send('CSS.getPlatformFontsForNode', { nodeId })).fonts;
+    } catch (error) {
+      fonts = { error: error.message };
+    } finally {
+      if (attached) sender.debugger.detach();
+    }
+  }
+  const { canceled, filePath } = await dialog.showSaveDialog(BrowserWindow.fromWebContents(sender), {
+    title: '导出诊断日志', defaultPath: 'watermark-diagnostics.json',
+    filters: [{ name: 'JSON 日志', extensions: ['json'] }]
+  });
+  if (!canceled) {
+    await fs.writeFile(filePath, JSON.stringify({ version: app.getVersion(), packaged: app.isPackaged,
+      electron: process.versions.electron, platform: process.platform, arch: process.arch,
+      statusFontsAtExport: fonts, records }, null, 2), 'utf8');
+  }
+  return !canceled;
+});
 let batchFiles = [];
 ipcMain.handle('choose-image', async (event, multiple) => {
   const { filePaths } = await dialog.showOpenDialog(BrowserWindow.fromWebContents(event.sender), {
@@ -86,7 +122,7 @@ async function processBatch(event, files, settings) {
       if (result.error) throw new Error(result.error);
       success++;
     } catch (error) {
-      result = { error: error.message };
+      result = { diagnostics: result?.diagnostics, error: error.message };
       if (target) await fs.unlink(target).catch(() => {});
     }
     if (!event.sender.isDestroyed()) {

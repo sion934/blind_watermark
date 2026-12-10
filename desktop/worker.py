@@ -29,12 +29,17 @@ def stored_length(data):
     return None
 
 
-def process(job):
+def process(job, trace=None):
     import cv2
     import numpy as np
     from blind_watermark import WaterMark, bw_notes
+    from blind_watermark.bwm_core import one_dim_kmeans
 
     bw_notes.close()
+    if trace is None:
+        trace = {}
+    trace.update(python=sys.version.split()[0], opencv=cv2.__version__,
+                 input_utf8=job["text"].encode("utf-8")[:128].hex(" "))
     source = Path(job["source"])
     data = np.fromfile(source, dtype=np.uint8)
     image = cv2.imdecode(data, cv2.IMREAD_UNCHANGED)
@@ -42,30 +47,44 @@ def process(job):
         raise ValueError("请选择可读取的 8 位图片。")
     if image.ndim == 2:
         image = cv2.cvtColor(image, cv2.COLOR_GRAY2BGR)
+    trace["image_shape"] = list(image.shape)
     mark = WaterMark(password_img=job["imageKey"], password_wm=job["markKey"])
     if job["text"]:
         mark.read_wm(job["text"], mode="str")
     if job["mode"] == "verify":
         length = stored_length(data)
+        trace.update(png_bits=length, manual_bits=job.get("bits"), expected_bits=int(mark.wm_size))
         if length is None:
             length = job.get("bits") or mark.wm_size
         if not isinstance(length, int) or length < 1:
             raise ValueError("图片没有水印长度记录。请输入嵌入时的位数，或填写预期文字。")
         mark.wm_size = length
     height, width = image.shape[:2]
+    trace["used_bits"] = int(mark.wm_size)
     if mark.wm_size >= ((height + 1) // 8) * ((width + 1) // 8):
         raise ValueError("图片容量不足，请缩短水印文字或选择更大的图片。")
     if job["mode"] == "verify":
         # read_wm and extract both use the same shuffled bit order in the core.
         scores = mark.bwm_core.extract(image, mark.wm_size)
         shuffled = scores >= 0.5
+        trace.update(score_min=float(scores.min()), score_max=float(scores.max()), decision="fixed")
+        # Nonempty text encoded by read_wm always contains a set bit (except NUL).
+        # When clipping pushes both signal levels below 0.5, separate them using
+        # the same clustering routine as the library's text extractor.
+        if not shuffled.any() and scores.min() < scores.max():
+            shuffled = one_dim_kmeans(scores)
+            trace["decision"] = "adaptive"
         match = bool(np.array_equal(shuffled, mark.wm_bit)) if job["text"] else None
         bits = mark.extract_decrypt(shuffled)
         # The string encoder drops leading zero bits. Restore byte alignment.
         packed = np.packbits(np.pad(bits, ((-bits.size) % 8, 0))).tobytes()
+        trace.update(extracted_utf8_hex=packed[:128].hex(" "), byte_count=len(packed))
         try:
-            return {"match": match, "text": packed.decode("utf-8")}
-        except UnicodeDecodeError:
+            decoded = packed.decode("utf-8")
+            trace["decoded_points"] = ["U+%04X" % ord(char) for char in decoded[:64]]
+            return {"match": match, "text": decoded}
+        except UnicodeDecodeError as exc:
+            trace["decode_error"] = str(exc)
             return {"match": match, "hex": packed.hex(" ")}
 
     target = Path(job["target"])
@@ -93,9 +112,11 @@ def process(job):
 
 
 if __name__ == "__main__":
+    trace = {}
     try:
-        print(json.dumps(process(json.load(sys.stdin))))
+        result = process(json.loads(sys.stdin.buffer.read().decode("utf-8")), trace)
     except ModuleNotFoundError as exc:
-        print(json.dumps({"error": f"缺少 Python 模块 {exc.name}，请安装 requirements.txt 中的依赖。"}))
+        result = {"error": f"缺少 Python 模块 {exc.name}，请安装 requirements.txt 中的依赖。"}
     except Exception as exc:
-        print(json.dumps({"error": str(exc)}))
+        result = {"error": str(exc)}
+    print(json.dumps({**result, "diagnostics": trace}))

@@ -1,6 +1,15 @@
-:root { font: 16px/1.6 system-ui, sans-serif; color: #1d3533; background: #f2f5f3; }
+:root { font: 16px/1.6 system-ui, "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif; color: #1d3533; background: #f2f5f3; }
 * { box-sizing: border-box; }
-main { max-width: 710px; margin: auto; padding: 28px clamp(18px, 5vw, 42px); }
+body { margin: 0; }
+main {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  max-width: 1000px;
+  margin: auto;
+  padding: clamp(12px, 3vh, 28px) clamp(18px, 5vw, 42px);
+}
+form { flex: 0 1 auto; min-height: 0; overflow-y: auto; }
 h1 { font-size: 32px; letter-spacing: .04em; margin: 0 0 22px; }
 fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 nav { display: flex; gap: 6px; margin-bottom: 16px; }
@@ -18,7 +27,8 @@ details { margin-top: 20px; border-top: 1px solid #dce5e1; padding-top: 15px; }
 .keys { display: flex; gap: 16px; }
 .keys label { flex: 1; min-width: 0; }
 #submit { margin-top: 18px; }
-output { display: block; margin-top: 14px; overflow-wrap: anywhere; white-space: pre-wrap; }
-#results { overflow-wrap: anywhere; font-size: 14px; }
+output { flex: none; max-height: 18vh; overflow: auto; margin-top: 14px; overflow-wrap: anywhere; white-space: pre-wrap; }
+#results { flex: 1 0 12vh; min-height: 0; overflow: auto; margin: 8px 0 0; padding-inline-start: 24px; overflow-wrap: anywhere; font-size: 14px; }
+output:empty, #results:empty { display: none; }
 nav { flex-wrap: wrap; }
 :focus-visible { outline: 3px solid #138678; outline-offset: 2px; }

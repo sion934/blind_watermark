@@ -2,6 +2,26 @@ const byId = id => document.getElementById(id);
 let mode = 'embed';
 let singleFile = '';
 let batchFiles = [];
+const records = [];
+function recordResult(file, result) {
+  const points = value => Array.from(value || '').slice(0, 64)
+    .map(char => 'U+' + char.codePointAt(0).toString(16).toUpperCase().padStart(4, '0'));
+  records.push({ time: new Date().toISOString(), mode, file: file.split(/[\\/]/).pop(),
+    inputPoints: points(byId('message').value), worker: result.diagnostics || null,
+    receivedPoints: points(result.text), match: result.match, error: result.error,
+    displayed: byId('status').textContent.slice(0, 512) });
+  if (records.length > 50) records.shift();
+  byId('exportLog').disabled = false;
+  byId('exportStatus').textContent = '';
+}
+byId('exportLog').onclick = async () => {
+  try {
+    const saved = await window.watermark.exportDiagnostics(records);
+    byId('exportStatus').textContent = saved ? '诊断日志已保存。' : '';
+  } catch (error) {
+    byId('exportStatus').textContent = '日志导出失败：' + error.message;
+  }
+};
 function showSelection() {
   byId('filename').textContent = (mode === 'batch'
     ? batchFiles.length && '已选择 ' + batchFiles.length + ' 张图片'
@@ -37,10 +57,14 @@ byId('choose').onclick = async () => {
   }
 };
 window.watermark.onProgress(item => {
+  const list = byId('results');
+  const follow = list.scrollHeight - list.clientHeight - list.scrollTop <= 2;
   byId('status').textContent = '已处理 ' + item.done + ' / ' + item.total;
+  recordResult(item.file, item);
   const row = document.createElement('li');
   row.textContent = item.error ? item.file + '：失败，' + item.error : '已保存：' + item.path;
-  byId('results').append(row);
+  list.append(row);
+  if (follow) list.scrollTop = list.scrollHeight;
 });
 const form = document.querySelector('form');
 form.oninput = () => { byId('status').textContent = ''; };
@@ -71,8 +95,10 @@ form.onsubmit = async event => {
         : '提取值无法解码为 UTF-8，原始字节（十六进制）：' + result.hex;
       status.textContent = verdict + '\n' + value;
     }
+    if (!result.canceled && mode !== 'batch') recordResult(singleFile, result);
   } catch (error) {
     status.textContent = error.message;
+    recordResult(singleFile, { error: error.message });
   } finally {
     byId('controls').disabled = false;
   }
